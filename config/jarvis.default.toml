@@ -14,9 +14,9 @@ max_utterance_seconds = 20.0
 wake_word_engine = "openwakeword"
 wake_word_framework = "onnx"
 wake_word_models = ["hey_jarvis"]
-wake_word_threshold = 0.35
+wake_word_threshold = 0.05
 vad_engine = "silero"
-vad_threshold = 0.45
+vad_threshold = 0.1
 # Generous tail prevents clipping during stutters or mid-sentence pauses
 vad_silence_ms = 1050
 vad_min_speech_ms = 250
