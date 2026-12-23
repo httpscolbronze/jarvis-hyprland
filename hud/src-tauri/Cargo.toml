@@ -1,0 +1,18 @@
+[package]
+name = "jarvis-hud"
+version = "0.1.0"
+description = "Red/Cyan sci-fi HUD overlay for JARVIS on Hyprland/Wayland"
+edition = "2021"
+
+[lib]
+name = "jarvis_hud_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "5"

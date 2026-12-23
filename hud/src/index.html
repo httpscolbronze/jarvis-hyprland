@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JARVIS HUD</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="overlayRoot" class="overlay-root">
+    <!-- Subtle outer chamfered viewport frame (transparent interior shows apps behind) -->
+    <div id="frameBorder" class="frame-border" aria-hidden="true"></div>
+    <div class="frame-corner tl" aria-hidden="true"></div>
+    <div class="frame-corner tr" aria-hidden="true"></div>
+    <div class="frame-corner bl" aria-hidden="true"></div>
+    <div class="frame-corner br" aria-hidden="true"></div>
+
+    <!-- Top Status Strip -->
+    <header class="top-strip">
+      <div class="top-left">
+        <button id="micPill" class="status-pill" type="button" title="Toggle microphone mute">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" />
+          </svg>
+          <span id="micLabel">Mic status unknown</span>
+        </button>
+      </div>
+
+      <div class="clock-notch">
+        <div class="brand-tab">J.A.R.V.I.S</div>
+        <div class="clock-box">
+          <div id="clockTime" class="clock-time">--:--</div>
+          <div id="clockDate" class="clock-date">—</div>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <button id="corePill" class="status-pill" type="button" title="Probe OmniRoute & daemon status">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0" />
+            <circle cx="12" cy="20" r="1" fill="currentColor" />
+          </svg>
+          <span id="coreLabel">Core disconnected</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Floating Overlay Grid -->
+    <main class="hud-layout">
+      <!-- Left Floating Column -->
+      <aside id="leftCol" class="dock-col dock-left">
+        <section id="panelSystem" class="glass-card" data-panel="system">
+          <div class="card-head">
+            <span>System Status</span>
+            <button class="card-close" type="button" data-hide-panel="system" aria-label="Hide System Status">×</button>
+          </div>
+          <div id="systemMeters" class="seg-meters"></div>
+          <div class="net-row">
+            <span id="netDown" class="mono muted">Down —</span>
+            <span id="netUp" class="mono muted">Up —</span>
+          </div>
+        </section>
+
+        <section id="panelCores" class="glass-card" data-panel="system">
+          <div class="card-head">
+            <span>Processor Cores</span>
+            <span id="coresCount" class="mono muted">—</span>
+          </div>
+          <div class="canvas-box">
+            <canvas id="coresCanvas" width="280" height="132"></canvas>
+            <div id="coresEmpty" class="empty-hint">Awaiting core telemetry</div>
+          </div>
+          <div class="card-foot">Height is load, depth is recent samples</div>
+        </section>
+
+        <section id="panelVoice" class="glass-card" data-panel="voice">
+          <div class="card-head">
+            <span>Voice Assistant</span>
+            <span id="voiceModel" class="mono muted">—</span>
+          </div>
+          <div class="voice-row">
+            <button id="voiceOrbBtn" class="voice-orb" type="button" title="Push to talk">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+              </svg>
+            </button>
+            <canvas id="waveCanvas" width="210" height="54"></canvas>
+          </div>
+          <div id="voiceState" class="voice-state">Idle</div>
+          <div class="card-foot">Super+Space to talk · Type to command</div>
+        </section>
+      </aside>
+
+      <!-- Center Transparent Aperture + Cursor-Tracking Optical Eye -->
+      <section class="center-stage">
+        <div class="eye-stage">
+          <canvas id="eyeCanvas" width="460" height="460"></canvas>
+        </div>
+
+        <!-- Confirmation Gate (hidden unless confirm_required fires) -->
+        <div id="confirmCard" class="confirm-card hidden" role="alertdialog" aria-labelledby="confirmTitle">
+          <div class="confirm-head">
+            <span id="confirmTitle" class="red bold">Confirmation Required</span>
+            <span id="confirmTimer" class="mono red-soft">15s</span>
+          </div>
+          <p id="confirmSummary" class="confirm-text"></p>
+          <div class="confirm-track"><div id="confirmBar" class="confirm-bar"></div></div>
+          <div class="confirm-actions">
+            <button id="btnConfirm" class="btn-danger" type="button">Confirm</button>
+            <button id="btnCancel" class="btn-outline" type="button">Cancel</button>
+          </div>
+        </div>
+
+        <!-- Live Transcript / Reply Captions (strictly null/hidden until data arrives) -->
+        <div class="captions">
+          <div id="userCaption" class="caption-user hidden"></div>
+          <div id="assistantCaption" class="caption-assistant hidden"></div>
+        </div>
+      </section>
+
+      <!-- Right Floating Column -->
+      <aside id="rightCol" class="dock-col dock-right">
+        <section id="panelToday" class="glass-card" data-panel="today">
+          <div class="card-head">
+            <span>Today</span>
+            <div class="head-right">
+              <span id="todayBadge" class="mono muted">—</span>
+              <button class="card-close" type="button" data-hide-panel="today" aria-label="Hide Today">×</button>
+            </div>
+          </div>
+          <div id="insightsBody" class="insights-body">
+            <div class="empty-inline">No live analysis yet — awaiting telemetry.</div>
+          </div>
+        </section>
+
+        <section id="panelStorage" class="glass-card" data-panel="storage">
+          <div class="card-head">
+            <span>Storage</span>
+            <div class="head-right">
+              <span id="storageTotalFree" class="mono muted">—</span>
+              <button class="card-close" type="button" data-hide-panel="storage" aria-label="Hide Storage">×</button>
+            </div>
+          </div>
+          <div class="canvas-box">
+            <canvas id="storageCanvas" width="280" height="126"></canvas>
+            <div id="storageEmpty" class="empty-hint">Awaiting disk telemetry</div>
+          </div>
+        </section>
+
+        <section id="panelServices" class="glass-card" data-panel="services">
+          <div class="card-head">
+            <span>Services</span>
+            <div class="head-right">
+              <span id="servicesSummary" class="mono muted">0 checked</span>
+              <button class="card-close" type="button" data-hide-panel="services" aria-label="Hide Services">×</button>
+            </div>
+          </div>
+          <div id="servicesGrid" class="services-grid"></div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- Inline Command Input Bar (opened by Type button) -->
+    <form id="typeDrawer" class="floating-drawer hidden" autocomplete="off">
+      <input id="cmdInput" type="text" placeholder="Type a command in English or Hinglish..." />
+      <button class="btn-primary" type="submit">Send</button>
+      <button id="closeTypeBtn" class="btn-ghost-sm" type="button">Close</button>
+    </form>
+
+    <!-- Live Controls Drawer (opened by Controls button) -->
+    <section id="controlsDrawer" class="controls-drawer glass-card hidden" aria-label="System Controls">
+      <div class="card-head">
+        <span>Controls</span>
+        <button id="closeControlsBtn" class="card-close" type="button" aria-label="Close Controls">×</button>
+      </div>
+      <div class="controls-grid">
+        <label class="ctrl-item">
+          <span>Volume <strong id="ctrlVolVal" class="cyan">—</strong></span>
+          <input id="ctrlVol" type="range" min="0" max="100" value="50" />
+        </label>
+        <label class="ctrl-item">
+          <span>Brightness <strong id="ctrlBriVal" class="cyan">—</strong></span>
+          <input id="ctrlBri" type="range" min="5" max="100" value="50" />
+        </label>
+        <label class="ctrl-item">
+          <span>Overlay Tint <strong id="ctrlDimVal" class="cyan">0%</strong></span>
+          <input id="ctrlDim" type="range" min="0" max="55" value="0" />
+        </label>
+        <div class="ctrl-item">
+          <span>Workspace</span>
+          <div id="wsButtons" class="ws-row"></div>
+        </div>
+        <div class="ctrl-item">
+          <span>Apps</span>
+          <div id="appButtons" class="ws-row"><span class="muted mono">No aliases loaded</span></div>
+        </div>
+        <div class="ctrl-actions">
+          <button id="ctrlHealthBtn" class="btn-ghost-sm" type="button">Probe OmniRoute</button>
+          <button id="ctrlNewConvBtn" class="btn-ghost-sm" type="button">New Session</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Floating Command Dock -->
+    <nav class="bottom-dock" aria-label="HUD Dock">
+      <button class="dock-btn" type="button" data-action="talk">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        <span>Talk</span>
+      </button>
+      <button class="dock-btn" type="button" data-action="type">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h2M11 10h2M15 10h2M7 14h10"/></svg>
+        <span>Type</span>
+      </button>
+      <button class="dock-btn active" type="button" data-action="today">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
+        <span>Today</span>
+      </button>
+      <button class="dock-btn active" type="button" data-action="system">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M6 14l3-4 3 3 3-5 3 4"/></svg>
+        <span>System</span>
+      </button>
+      <button class="dock-btn active" type="button" data-action="storage">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="5" width="16" height="6" rx="2"/><rect x="4" y="13" width="16" height="6" rx="2"/><circle cx="8" cy="8" r=".8" fill="currentColor"/><circle cx="8" cy="16" r=".8" fill="currentColor"/></svg>
+        <span>Storage</span>
+      </button>
+      <button class="dock-btn active" type="button" data-action="services">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 1 0-7.07-7.07L11 4.93"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19.07"/></svg>
+        <span>Services</span>
+      </button>
+      <button class="dock-btn" type="button" data-action="optics">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span id="opticsLabel">Optics</span>
+      </button>
+      <button class="dock-btn" type="button" data-action="controls">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.38 1.26 1 1.51H21a2 2 0 1 1 0 4h-.09c-.62.25-1 .85-1 1.51z"/></svg>
+        <span>Controls</span>
+      </button>
+      <button class="dock-btn dock-close" type="button" data-action="close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        <span>Close</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

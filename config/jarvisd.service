@@ -1,0 +1,31 @@
+# Install:
+#   mkdir -p ~/.config/systemd/user
+#   cp config/jarvisd.service ~/.config/systemd/user/jarvisd.service
+#   # Edit WorkingDirectory / ExecStart paths below to match your clone location.
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now jarvisd.service
+#
+# Logs:
+#   journalctl --user -u jarvisd.service -f
+
+[Unit]
+Description=JARVIS AI Voice Assistant Daemon for Hyprland/Wayland
+After=graphical-session.target pipewire.service pipewire-pulse.service wireplumber.service
+Wants=pipewire.service wireplumber.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/jarvis-hyprland
+EnvironmentFile=-%h/jarvis-hyprland/.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/jarvis-hyprland/.venv/bin/jarvisd --enable-audio
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=8
+
+# Basic hardening compatible with desktop automation tools
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

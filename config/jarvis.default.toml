@@ -1,0 +1,85 @@
+[omniroute]
+base_url = "http://localhost:20128/v1"
+model = "auto"
+fast_model = "auto/fast"
+timeout_seconds = 45.0
+max_tool_iterations = 5
+disable_cache_for_tools = true
+
+[audio]
+sample_rate = 16000
+frame_ms = 80
+pre_roll_ms = 500
+max_utterance_seconds = 20.0
+wake_word_engine = "openwakeword"
+wake_word_models = ["hey_jarvis"]
+wake_word_threshold = 0.5
+vad_engine = "silero"
+vad_threshold = 0.45
+# Generous tail prevents clipping during stutters or mid-sentence pauses
+vad_silence_ms = 1050
+vad_min_speech_ms = 250
+stt_engine = "faster-whisper"
+stt_model = "medium"
+stt_device = "auto"
+stt_compute_type = "int8"
+stt_language = ""
+stt_initial_prompt = "Hinglish conversation about Linux, Hyprland, Wayland, workspace, terminal, browser, VS Code, volume, brightness, CPU, GPU, temperature, battery, RAM, yaar, matlab, arre, khol do, band karo, kar do, batao, check karo, set karo."
+enable_fast_path = true
+
+[tts]
+enabled = true
+engine = "edge-tts"
+voice = "en-IN-NeerjaNeural"
+hindi_voice = "hi-IN-SwaraNeural"
+auto_hindi_voice = true
+fallback_engine = "piper"
+piper_model = ""
+player_cmd = ""
+
+[security]
+mock_system = false
+confirmation_ttl_seconds = 15
+max_volume_percent = 100
+min_brightness_percent = 5
+max_brightness_percent = 100
+allowed_file_roots = ["~/Documents", "~/Downloads", "~/Projects", "~/Notes"]
+blocked_path_patterns = [
+    ".ssh",
+    ".gnupg",
+    ".env",
+    "id_rsa",
+    "id_ed25519",
+    "credentials",
+    "tokens",
+    "/etc",
+    "/usr",
+    "/boot",
+    "/proc/sys",
+]
+
+[apps]
+# Friendly voice aliases -> executable name (resolved via PATH or .desktop)
+terminal = "kitty"
+browser = "firefox"
+editor = "code"
+files = "thunar"
+music = "spotify"
+discord = "discord"
+notes = "obsidian"
+calculator = "gnome-calculator"
+monitor = "btop"
+
+[memory]
+db_path = "~/.local/share/jarvis/memory.db"
+history_window = 16
+summary_trigger_messages = 24
+summary_keep_recent = 8
+
+[daemon]
+host = "127.0.0.1"
+port = 8765
+socket_path = "~/.local/share/jarvis/jarvis.sock"
+token_path = "~/.local/share/jarvis/daemon.token"
+snapshot_cache_seconds = 5.0
+telemetry_broadcast_seconds = 2.0
