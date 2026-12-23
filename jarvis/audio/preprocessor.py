@@ -173,7 +173,7 @@ class TranscriptPreprocessor:
         self.enable_fast_path = enable_fast_path
         self.known_apps = {a.lower() for a in (known_apps or {
             "terminal", "browser", "editor", "files", "music",
-            "discord", "notes", "calculator", "monitor", "firefox", "kitty", "code",
+            "discord", "notes", "calculator", "monitor", "brave", "firefox", "kitty", "code",
         })}
 
     def process(self, raw_text: str) -> PreprocessResult:

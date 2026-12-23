@@ -12,6 +12,11 @@ from jarvis.tools.exec_util import run_exec
 from jarvis.tools.registry import ToolSpec
 
 
+_BINARY_FALLBACKS: dict[str, tuple[str, ...]] = {
+    "brave": ("brave", "brave-browser", "brave-browser-stable"),
+}
+
+
 class AppLauncher:
     """Launches only allowlisted aliases or validated executables via hyprctl dispatch exec."""
 
@@ -39,13 +44,21 @@ class AppLauncher:
             f"App '{query}' is not in the allowlist ({', '.join(sorted(self.apps))})"
         )
 
+    @staticmethod
+    def _which_with_fallback(target: str) -> str | None:
+        candidates = _BINARY_FALLBACKS.get(target.lower(), (target,))
+        for name in candidates:
+            if found := shutil.which(name):
+                return found
+        return None
+
     async def launch_app(self, app: str) -> dict[str, Any]:
         target = self.resolve_app(app)
         if self.mock:
             self.launched_mock.append(target)
             return {"launched": target, "mock": True}
 
-        exe_path = shutil.which(target)
+        exe_path = self._which_with_fallback(target)
         if exe_path is None:
             raise FileNotFoundError(f"Executable '{target}' not found on PATH")
 

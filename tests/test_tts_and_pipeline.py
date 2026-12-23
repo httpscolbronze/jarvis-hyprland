@@ -240,3 +240,67 @@ async def test_daemon_barge_in_and_confirm_state_preserved(tmp_path: Path) -> No
         assert daemon.state == AssistantState.CONFIRM_REQUIRED
     finally:
         await daemon.stop()
+
+
+def test_default_brave_browser_and_binary_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    from jarvis.config import load_config
+    from jarvis.tools.apps import AppLauncher
+
+    cfg = load_config(env_path=Path("/nonexistent/.env"))
+    assert cfg.apps["browser"] == "brave"
+    assert cfg.audio.wake_word_framework == "onnx"
+
+    monkeypatch.setattr(
+        "jarvis.tools.apps.shutil.which",
+        lambda name: "/usr/bin/brave-browser" if name == "brave-browser" else None,
+    )
+    assert AppLauncher._which_with_fallback("brave") == "/usr/bin/brave-browser"
+
+
+def test_openwakeword_uses_onnx_and_pipeline_falls_back_gracefully(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+    import types
+    from jarvis.audio.wakeword import OpenWakeWordEngine, PushToTalkWakeWord
+    from jarvis.audio.vad import EnergyVAD
+
+    captured: dict[str, object] = {}
+
+    class FakeModel:
+        def __init__(self, **kwargs: object) -> None:
+            captured.update(kwargs)
+
+        def predict(self, _samples: object) -> dict[str, float]:
+            return {"hey_jarvis": 0.0}
+
+        def reset(self) -> None:
+            pass
+
+    fake_oww_pkg = types.ModuleType("openwakeword")
+    fake_oww_model = types.ModuleType("openwakeword.model")
+    fake_oww_model.Model = FakeModel  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "numpy", types.ModuleType("numpy"))
+    monkeypatch.setitem(sys.modules, "openwakeword", fake_oww_pkg)
+    monkeypatch.setitem(sys.modules, "openwakeword.model", fake_oww_model)
+
+    eng = OpenWakeWordEngine(models=["hey_jarvis"], threshold=0.5, inference_framework="onnx")
+    assert eng.inference_framework == "onnx"
+    assert captured["inference_framework"] == "onnx"
+
+    # Simulate Python 3.14 missing tflite-runtime / torch in VoicePipeline.from_config
+    monkeypatch.setattr(
+        "jarvis.audio.pipeline.build_wake_word_engine",
+        lambda _cfg: (_ for _ in ()).throw(RuntimeError("No tflite-runtime wheel")),
+    )
+    monkeypatch.setattr(
+        "jarvis.audio.pipeline.build_vad_engine",
+        lambda _cfg: (_ for _ in ()).throw(RuntimeError("torch not installed")),
+    )
+    monkeypatch.setattr(
+        "jarvis.audio.pipeline.build_stt_engine",
+        lambda _cfg: FakeSTT("ok"),
+    )
+    pipe = VoicePipeline.from_config(AudioConfig())
+    assert isinstance(pipe.wake_engine, PushToTalkWakeWord)
+    assert isinstance(pipe.segmenter.vad, EnergyVAD)

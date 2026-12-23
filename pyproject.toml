@@ -20,8 +20,17 @@ dependencies = [
 audio = [
     "numpy>=1.26.0",
     "sounddevice>=0.4.7",
-    "openwakeword>=0.6.0",
+    # openwakeword pulls tflite-runtime on Linux, which lacks wheels for Python 3.12+/3.14.
+    # On Python 3.12+, install it with --no-deps and run via onnxruntime (see README).
+    "openwakeword>=0.6.0; python_version < '3.12'",
     "faster-whisper>=1.0.3",
+    "onnxruntime>=1.18.0",
+]
+wakeword-onnx = [
+    "scipy>=1.11.0",
+    "scikit-learn>=1.4.0",
+    "requests>=2.31.0",
+    "tqdm>=4.66.0",
     "onnxruntime>=1.18.0",
 ]
 tts = [

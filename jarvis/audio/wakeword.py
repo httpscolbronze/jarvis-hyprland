@@ -1,4 +1,4 @@
-"""Pluggable low-latency local wake-word engines (openWakeWord default, PTT fallback)."""
+"""Pluggable low-latency local wake-word engines (openWakeWord ONNX default, PTT fallback)."""
 
 from __future__ import annotations
 
@@ -45,21 +45,46 @@ class PushToTalkWakeWord(WakeWordEngine):
 
 
 class OpenWakeWordEngine(WakeWordEngine):
-    """Local, keyless openWakeWord ONNX/TFLite engine (recommended default)."""
+    """Local, keyless openWakeWord engine defaulting to ONNX Runtime (no tflite-runtime needed)."""
 
-    def __init__(self, models: list[str] | None = None, threshold: float = 0.5) -> None:
+    def __init__(
+        self,
+        models: list[str] | None = None,
+        threshold: float = 0.5,
+        inference_framework: str = "onnx",
+    ) -> None:
         try:
             import numpy as np
             from openwakeword.model import Model
         except ImportError as exc:
             raise RuntimeError(
-                "openwakeword is not installed. Install audio extras: pip install -e '.[audio]'"
+                "openwakeword is not installed. On Python 3.12+/3.14 (where tflite-runtime has no wheels), "
+                "install it with ONNX only: pip install -e '.[audio,wakeword-onnx]' && "
+                "pip install --no-deps openwakeword"
             ) from exc
 
         self._np = np
         self.threshold = threshold
         self.models = models or ["hey_jarvis"]
-        self._model = Model(wakeword_models=self.models)
+        self.inference_framework = inference_framework.strip().lower() or "onnx"
+
+        try:
+            self._model = Model(
+                wakeword_models=self.models,
+                inference_framework=self.inference_framework,
+            )
+        except Exception as exc:
+            # If someone explicitly asked for tflite on Python 3.12+/3.14, retry once with onnx.
+            if self.inference_framework != "onnx":
+                self.inference_framework = "onnx"
+                self._model = Model(
+                    wakeword_models=self.models,
+                    inference_framework="onnx",
+                )
+            else:
+                raise RuntimeError(
+                    f"Failed to initialize openWakeWord ({self.inference_framework}): {exc}"
+                ) from exc
 
     def process(self, frame: AudioFrame) -> WakeResult:
         samples = self._np.frombuffer(frame.pcm, dtype=self._np.int16)
@@ -82,5 +107,6 @@ def build_wake_word_engine(cfg: AudioConfig) -> WakeWordEngine:
         return OpenWakeWordEngine(
             models=cfg.wake_word_models,
             threshold=cfg.wake_word_threshold,
+            inference_framework=cfg.wake_word_framework,
         )
     raise ValueError(f"Unsupported wake_word_engine: {cfg.wake_word_engine!r}")

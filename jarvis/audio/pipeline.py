@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import sys
 import threading
 import time
 from collections.abc import Awaitable, Callable
@@ -10,8 +11,8 @@ from typing import Any
 
 from jarvis.audio.capture import AudioFrame, MicrophoneStream, PreRollBuffer, frames_to_pcm_bytes
 from jarvis.audio.stt import STTEngine, build_stt_engine
-from jarvis.audio.vad import UtteranceSegmenter, VADEngine, build_vad_engine
-from jarvis.audio.wakeword import WakeWordEngine, build_wake_word_engine
+from jarvis.audio.vad import EnergyVAD, UtteranceSegmenter, VADEngine, build_vad_engine
+from jarvis.audio.wakeword import PushToTalkWakeWord, WakeWordEngine, build_wake_word_engine
 from jarvis.config import AudioConfig
 from jarvis.events import AssistantState
 
@@ -62,8 +63,26 @@ class VoicePipeline:
         cfg: AudioConfig,
         **callbacks: Any,
     ) -> VoicePipeline:
-        wake = build_wake_word_engine(cfg)
-        vad = build_vad_engine(cfg)
+        try:
+            wake = build_wake_word_engine(cfg)
+        except (ImportError, RuntimeError) as exc:
+            print(
+                f"[jarvisd] Wake-word fallback -> PushToTalkWakeWord ({exc})",
+                file=sys.stderr,
+                flush=True,
+            )
+            wake = PushToTalkWakeWord()
+
+        try:
+            vad = build_vad_engine(cfg)
+        except (ImportError, RuntimeError) as exc:
+            print(
+                f"[jarvisd] VAD fallback -> EnergyVAD ({exc})",
+                file=sys.stderr,
+                flush=True,
+            )
+            vad = EnergyVAD()
+
         stt = build_stt_engine(cfg)
         return cls(cfg, wake, vad, stt, **callbacks)
 

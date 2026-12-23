@@ -34,6 +34,7 @@ class AudioConfig(BaseModel):
     pre_roll_ms: int = 500
     max_utterance_seconds: float = 20.0
     wake_word_engine: str = "openwakeword"
+    wake_word_framework: str = "onnx"
     wake_word_models: list[str] = Field(default_factory=lambda: ["hey_jarvis"])
     wake_word_threshold: float = 0.5
     vad_engine: str = "silero"

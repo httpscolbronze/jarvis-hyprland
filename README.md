@@ -12,20 +12,35 @@ source .venv/bin/activate
 # Core + OmniRoute + WebSocket daemon + tests
 pip install -e ".[dev]"
 
-# Full audio pipeline (PipeWire mic, openWakeWord, faster-whisper) + Edge-TTS
+# Full audio pipeline (PipeWire mic, faster-whisper, ONNX Runtime) + Edge-TTS
 pip install -e ".[audio,tts]"
+
+# Python 3.12+ / 3.14 (CachyOS/Arch): openwakeword pulls tflite-runtime which has no wheels.
+# Install its ONNX deps and openwakeword with --no-deps (jarvis defaults to inference_framework="onnx"):
+pip install -e ".[wakeword-onnx]" && pip install --no-deps openwakeword
+# Download the default wake-word ONNX model once:
+python -c "import openwakeword.utils; openwakeword.utils.download_models()"
 
 # Configure OmniRoute endpoint & key (never commit .env!)
 cp .env.example .env
 # Edit .env: set OMNIROUTE_BASE_URL (default http://localhost:20128/v1) and OMNIROUTE_API_KEY
 ```
 
-### System Packages (Arch / Hyprland)
+> **Note:** If you maintain a custom `~/.config/jarvis/jarvis.toml`, update `browser = "brave"` under `[apps]` (default is now Brave with `brave`/`brave-browser` fallback) and `wake_word_framework = "onnx"` under `[audio]`. If `openwakeword` or `torch` isn't installed, `jarvisd --enable-audio` automatically falls back to Push-To-Talk (`Super+Space`) + `EnergyVAD` instead of crashing.
+
+### System Packages (Arch / CachyOS / Hyprland)
 ```bash
 sudo pacman -S wireplumber brightnessctl lm_sensors gvfs libnotify portaudio \
   webkit2gtk-4.1 gtk3 librsvg openssl base-devel
 ```
 Optional offline TTS fallback: install `piper-tts` and set `piper_model = "/path/to/voice.onnx"` under `[tts]` in `~/.config/jarvis/jarvis.toml`.
+
+### Zsh Powerlevel10k Wizard Popping Up in New Terminals
+If new terminal windows trigger the Powerlevel10k configuration wizard, either run `p10k configure` once or add this near the top of `~/.zshrc`:
+```zsh
+POWERLEVEL9K_DISABLE_CONFIGURATION_WIZARD=true
+[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
+```
 
 ## Running the Daemon (`jarvisd`) & `systemd --user`
 

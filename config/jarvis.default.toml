@@ -12,6 +12,7 @@ frame_ms = 80
 pre_roll_ms = 500
 max_utterance_seconds = 20.0
 wake_word_engine = "openwakeword"
+wake_word_framework = "onnx"
 wake_word_models = ["hey_jarvis"]
 wake_word_threshold = 0.5
 vad_engine = "silero"
@@ -59,9 +60,11 @@ blocked_path_patterns = [
 ]
 
 [apps]
-# Friendly voice aliases -> executable name (resolved via PATH or .desktop)
+# Friendly voice aliases -> executable name (resolved via PATH or fallback map)
 terminal = "kitty"
-browser = "firefox"
+browser = "brave"
+brave = "brave"
+firefox = "firefox"
 editor = "code"
 files = "thunar"
 music = "spotify"
