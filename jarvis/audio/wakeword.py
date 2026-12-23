@@ -101,7 +101,7 @@ class OpenWakeWordEngine(WakeWordEngine):
                 ) from inner_exc
 
     def process(self, frame: AudioFrame) -> WakeResult:
-        samples = self._np.frombuffer(frame.pcm, dtype=self._np.int16)
+        samples = self._np.frombuffer(frame.pcm, dtype=self._np.int16).astype(self._np.float32) / 32768.0
         predictions: dict[str, float] = self._model.predict(samples)
         if not predictions:
             return WakeResult(triggered=False)
