@@ -69,18 +69,39 @@ class OpenWakeWordEngine(WakeWordEngine):
         self.inference_framework = inference_framework.strip().lower() or "onnx"
 
         try:
-            self._model = Model(
-                wakeword_models=self.models,
-                inference_framework=self.inference_framework,
-            )
+            import openwakeword
+            if hasattr(openwakeword, "get_pretrained_model_paths"):
+                paths = openwakeword.get_pretrained_model_paths()
+                self._model = Model(
+                    wakeword_model_paths=paths,
+                    inference_framework=self.inference_framework,
+                )
+            else:
+                self._model = Model(
+                    wakeword_models=self.models,
+                    inference_framework=self.inference_framework,
+                )
         except Exception as exc:
             # If someone explicitly asked for tflite on Python 3.12+/3.14, retry once with onnx.
             if self.inference_framework != "onnx":
                 self.inference_framework = "onnx"
-                self._model = Model(
-                    wakeword_models=self.models,
-                    inference_framework="onnx",
-                )
+                try:
+                    import openwakeword
+                    if hasattr(openwakeword, "get_pretrained_model_paths"):
+                        paths = openwakeword.get_pretrained_model_paths()
+                        self._model = Model(
+                            wakeword_model_paths=paths,
+                            inference_framework="onnx",
+                        )
+                    else:
+                        self._model = Model(
+                            wakeword_models=self.models,
+                            inference_framework="onnx",
+                        )
+                except Exception as inner_exc:
+                    raise RuntimeError(
+                        f"Failed to initialize openWakeWord (onnx): {inner_exc}"
+                    ) from inner_exc
             else:
                 raise RuntimeError(
                     f"Failed to initialize openWakeWord ({self.inference_framework}): {exc}"
