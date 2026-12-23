@@ -31,8 +31,8 @@ enable_fast_path = true
 [tts]
 enabled = true
 engine = "edge-tts"
-voice = "en-IN-NeerjaNeural"
-hindi_voice = "hi-IN-SwaraNeural"
+voice = "en-GB-OliverNeural"
+hindi_voice = "hi-IN-MadhurNeural"
 auto_hindi_voice = true
 fallback_engine = "piper"
 piper_model = ""

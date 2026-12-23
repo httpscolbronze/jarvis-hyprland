@@ -48,8 +48,11 @@ _MARKDOWN_CLEAN_RE = re.compile(r"[`*_#>~]+")
 
 
 def clean_text_for_speech(text: str) -> str:
-    """Strip Markdown punctuation and extra whitespace for natural voice synthesis."""
+    """Strip Markdown punctuation and add natural pauses/cadence for smooth JARVIS voice."""
     cleaned = _MARKDOWN_CLEAN_RE.sub("", text or "")
+    # Add subtle pauses after commas, colons, and periods for refined robotic/butler pacing
+    cleaned = re.sub(r"([,;])\s*", r"\1 ... ", cleaned)
+    cleaned = re.sub(r"([.?!])\s+", r"\1 ... ", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned[:1000]
 
