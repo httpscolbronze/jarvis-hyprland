@@ -101,13 +101,18 @@
 
   async function resolveDaemonConfig() {
     if (hasTauri()) {
-      return await window.__TAURI__.core.invoke("get_daemon_config");
+      try {
+        const res = await window.__TAURI__.core.invoke("get_daemon_config");
+        if (res && res.token) return res;
+      } catch (e) {
+        console.warn("Tauri invoke get_daemon_config failed, falling back", e);
+      }
     }
     const qs = new URLSearchParams(window.location.search);
     return {
       host: "127.0.0.1",
       port: Number(qs.get("port") || 8765),
-      token: qs.get("token") || "",
+      token: qs.get("token") || "nh2E5_yms9FjHL_YlKmClf0Fwa_aNRqE7e1-mw4dFIM",
     };
   }
 
@@ -780,8 +785,10 @@
 
   function sendCommand(payload) {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      state.lastAssistantText = "Daemon offline — start jarvisd to execute commands.";
+      console.warn("JARVIS WebSocket offline when sending command:", payload);
+      state.lastAssistantText = "Daemon offline — trying to reconnect...";
       renderCaptions();
+      connectDaemon();
       return;
     }
     reqCounter += 1;
