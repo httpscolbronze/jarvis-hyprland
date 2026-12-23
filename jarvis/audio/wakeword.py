@@ -72,47 +72,50 @@ class OpenWakeWordEngine(WakeWordEngine):
             import openwakeword
             if hasattr(openwakeword, "get_pretrained_model_paths"):
                 paths = openwakeword.get_pretrained_model_paths()
-                self._model = Model(
-                    wakeword_model_paths=paths,
-                    inference_framework=self.inference_framework,
-                )
-            else:
-                self._model = Model(
-                    wakeword_models=self.models,
-                    inference_framework=self.inference_framework,
-                )
-        except Exception as exc:
-            # If someone explicitly asked for tflite on Python 3.12+/3.14, retry once with onnx.
-            if self.inference_framework != "onnx":
-                self.inference_framework = "onnx"
                 try:
-                    import openwakeword
-                    if hasattr(openwakeword, "get_pretrained_model_paths"):
-                        paths = openwakeword.get_pretrained_model_paths()
-                        self._model = Model(
-                            wakeword_model_paths=paths,
-                            inference_framework="onnx",
-                        )
-                    else:
-                        self._model = Model(
-                            wakeword_models=self.models,
-                            inference_framework="onnx",
-                        )
-                except Exception as inner_exc:
-                    raise RuntimeError(
-                        f"Failed to initialize openWakeWord (onnx): {inner_exc}"
-                    ) from inner_exc
+                    self._model = Model(wakeword_model_paths=paths, inference_framework=self.inference_framework)
+                except TypeError:
+                    self._model = Model(wakeword_model_paths=paths)
             else:
+                try:
+                    self._model = Model(wakeword_models=self.models, inference_framework=self.inference_framework)
+                except TypeError:
+                    self._model = Model(wakeword_models=self.models)
+        except Exception as exc:
+            try:
+                import openwakeword
+                if hasattr(openwakeword, "get_pretrained_model_paths"):
+                    paths = openwakeword.get_pretrained_model_paths()
+                    try:
+                        self._model = Model(wakeword_model_paths=paths, inference_framework="onnx")
+                    except TypeError:
+                        self._model = Model(wakeword_model_paths=paths)
+                else:
+                    try:
+                        self._model = Model(wakeword_models=self.models, inference_framework="onnx")
+                    except TypeError:
+                        self._model = Model(wakeword_models=self.models)
+            except Exception as inner_exc:
                 raise RuntimeError(
-                    f"Failed to initialize openWakeWord ({self.inference_framework}): {exc}"
-                ) from exc
+                    f"Failed to initialize openWakeWord: {inner_exc}"
+                ) from inner_exc
 
     def process(self, frame: AudioFrame) -> WakeResult:
         samples = self._np.frombuffer(frame.pcm, dtype=self._np.int16)
         predictions: dict[str, float] = self._model.predict(samples)
         if not predictions:
             return WakeResult(triggered=False)
-        best_label, best_score = max(predictions.items(), key=lambda kv: kv[1])
+
+        # Filter strictly for our configured wake word models (ignoring alexa, mycroft, timer, weather, etc.)
+        target_preds = {
+            k: v for k, v in predictions.items()
+            if any(m in k.lower() for m in self.models)
+        }
+        if not target_preds:
+            # Fallback if exact match not in keys
+            target_preds = predictions
+
+        best_label, best_score = max(target_preds.items(), key=lambda kv: kv[1])
         triggered = best_score >= self.threshold
         return WakeResult(triggered=triggered, label=best_label, score=float(best_score))
 
